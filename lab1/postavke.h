@@ -1,9 +1,10 @@
 #pragma once
 
-#define PROJEKT		"Makefile-lab"
-#define AUTOR		"Student-osura"
+#define PROJEKT "Makefile-lab"
+#define AUTOR "Student-osura"
 
-enum {
+enum
+{
 	UCITAJ_IZ_DATOTEKE = 0,
 	UCITAJ_S_TIPKOVNICE,
 	GENERIRAJ_ULAZ,
@@ -15,10 +16,12 @@ enum {
 	ISPISI_NA_ZASLON
 };
 
-#define ZASTAVICA(ZAST) (1<<(ZAST))
+static int za_test = 10;
 
-#define DATOTEKA_ULAZ  "ulaz.txt"
-#define DATOTEKA_IZLAZ  "izlaz.txt"
+#define ZASTAVICA(ZAST) (1 << (ZAST))
 
-#define BR_RIJECI	8
-#define RIJECI		{"macka", "pas", "riba", "vuk", "auto", "juha", "fer", "šum"}
+#define DATOTEKA_ULAZ "ulaz.txt"
+#define DATOTEKA_IZLAZ "izlaz.txt"
+
+#define BR_RIJECI 8
+#define RIJECI {"macka", "pas", "riba", "vuk", "auto", "juha", "fer", "šum"}

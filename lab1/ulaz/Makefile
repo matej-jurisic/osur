@@ -3,9 +3,9 @@ CFLAGS = -MMD -D DEBUG=$(debug)
 
 NAME = ulaz
 
-PODDIRS = datoteka generator tipkovnica
+PODDIRS = datoteka generator tipkovnica test
 
-$(NAME)-obj.o: $(NAME).o datoteka/datoteka.o generator/generator.o tipkovnica/tipkovnica.o
+$(NAME)-obj.o: $(NAME).o datoteka/datoteka.o generator/generator.o test/test.o
 	ld -r $^ -o $@
 
 $(NAME).o: $(NAME).c
@@ -17,8 +17,8 @@ datoteka/datoteka.o:
 generator/generator.o:
 	$(MAKE) -C generator debug=$(debug)
 
-tipkovnica/tipkovnica.o:
-	$(MAKE) -C tipkovnica debug=$(debug)
+test/test.o:
+	$(MAKE) -C test debug=$(debug)
 
 brisi obrisi:
 	rm -f $(NAME).o $(NAME).d $(NAME)-obj.o

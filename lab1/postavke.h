@@ -17,6 +17,7 @@ enum
 };
 
 static int za_test = 10;
+#define ZA_TEST 10
 
 #define ZASTAVICA(ZAST) (1 << (ZAST))
 

@@ -8,10 +8,10 @@
 #include <kernel/errno.h>
 
 /*! kernel stack */
-uint8 system_stack[STACK_SIZE];
+extern uint8 system_stack[];
 
-char system_info[] = 	OS_NAME ": " NAME_MAJOR ":" NAME_MINOR ", "
-			"Version: " VERSION " (" ARCH ")";
+char system_info[] = OS_NAME ": " NAME_MAJOR ":" NAME_MINOR ", "
+							 "Version: " VERSION " (" ARCH ")";
 
 /*!
  * First kernel function (after boot loader loads it to memory)
@@ -34,6 +34,23 @@ void k_startup()
 	kprintf("%s\n", system_info);
 
 	stdio_init(); /* initialize standard output devices */
+
+	extern uint8 p1[], p2[];
+	int i;
+	for (i = 0; i < P1SIZE; i++)
+		p1[i] = 0xab;
+	for (i = 0; i < P2SIZE; i++)
+		p2[i] = 0xab;
+
+	int local_var = 42;
+	kprintf("--- Adrese ---\n");
+	kprintf("Funkcija k_startup:     %p\n", k_startup);
+	kprintf("Globalna varijabla:     %p\n", &system_info);
+	kprintf("Lokalna var (stog):     %p\n", &local_var);
+	kprintf("system_stack (dno):     %p\n", system_stack);
+	kprintf("p1 (adresa):            %p\n", p1);
+	kprintf("p2 (adresa):            %p\n", p2);
+	kprintf("--------------\n");
 
 	/* start desired program(s) */
 	hello_world();

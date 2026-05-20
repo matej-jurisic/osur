@@ -45,6 +45,26 @@ typedef struct _kpthread_cond_t_
 kpthread_cond_t;
 
 
+/*! read-write lock --------------------------------------------------------- */
+
+typedef struct _kpthread_rwlock_t_
+{
+	id_t        id;
+
+	int         nreaders;
+
+	kthread_t  *writer;
+
+	uint        flags;
+	uint        ref_cnt;
+
+	kthread_q   rq;
+
+	kthread_q   wq;
+}
+kpthread_rwlock_t;
+
+
 /*! semaphores -------------------------------------------------------------- */
 
 typedef struct _ksem_t_

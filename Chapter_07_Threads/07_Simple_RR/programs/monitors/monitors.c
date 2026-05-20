@@ -102,5 +102,22 @@ int monitors(char *args[])
 	for (i = 0; i < PHNUM; i++)
 		pthread_cond_destroy(&q[i]);
 
+	for(i=0; i < PHNUM; i++)
+		pthread_cond_destroy(&q[i]);
+
+	pthread_mutex_t tm;
+	pthread_mutex_init(&tm, NULL);
+	pthread_mutex_lock(&tm);
+
+	if(pthread_mutex_trylock(&tm) == 0)
+		printf("trylock uspio, ne bi smio\n");
+	else
+		printf("trylock ispravno nije uspio\n");
+
+	pthread_mutex_unlock(&tm);
+	if(pthread_mutex_trylock(&tm) == 0)
+		printf("trylock uspio\n");
+	pthread_mutex_destroy(&tm);
+
 	return 0;
 }

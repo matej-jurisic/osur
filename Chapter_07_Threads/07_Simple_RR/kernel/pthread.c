@@ -184,6 +184,127 @@ int sys__pthread_setschedparam(pthread_t *thread, int policy,
 		SYS_EXIT(retval, EXIT_FAILURE);
 }
 
+int sys__pthread_spin_init(pthread_spinlock_t *spinlock, int pshared)
+{
+	kpthread_spinlock_t *klock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+	ASSERT_ERRNO_AND_EXIT(spinlock, EINVAL);
+
+	kobj = kmalloc_kobject(sizeof(kpthread_spinlock_t));
+	ASSERT_ERRNO_AND_EXIT(kobj, ENOMEM);
+	klock = kobj->kobject;
+
+	klock->id = k_new_id();
+	klock->locked = 0;
+	klock->flags = 0;
+	klock->ref_cnt = 1;
+
+	spinlock->ptr = kobj;
+	spinlock->id = klock->id;
+
+	SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+}
+
+int sys__pthread_spin_destroy(pthread_spinlock_t *lock){
+	kpthread_spinlock_t *klock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+	ASSERT_ERRNO_AND_EXIT(lock, EINVAL);
+
+	kobj = lock->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list),
+				EINVAL);
+
+	klock = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(klock && klock->id == lock->id, EINVAL);
+
+	ASSERT_ERRNO_AND_EXIT(!klock->locked, EBUSY);
+
+	klock->ref_cnt--;
+
+	if (klock->ref_cnt)
+		SYS_EXIT(EBUSY, EXIT_FAILURE);
+
+	kfree_kobject(kobj);
+
+	lock->ptr = NULL;
+	lock->id = 0;
+
+	SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+}
+
+int sys__pthread_spin_trylock(pthread_spinlock_t *lock){
+	kpthread_spinlock_t *klock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(lock, EINVAL);
+
+	kobj = lock->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list), EINVAL);
+	klock = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(klock && klock->id == lock->id, EINVAL);
+
+	if(!klock->locked){
+		klock->locked = 1;
+		SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+	}
+	else {
+		SYS_EXIT(EBUSY, EXIT_FAILURE);
+	}
+}
+
+int sys__pthread_spin_unlock(pthread_spinlock_t *lock){
+	kpthread_spinlock_t *klock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(lock, EINVAL);
+
+	kobj = lock->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list), EINVAL);
+	klock = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(klock && klock->id == lock->id, EINVAL);
+
+	klock->locked = 0;
+	SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+}
+
+int sys__sem_trywait(sem_t *sem)
+{
+	ksem_t *ksem;
+	kobject_t *kobj;
+	
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(sem, EINVAL);
+
+	kobj = sem->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list),
+				EINVAL);
+	ksem = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(ksem && ksem->id == sem->id, EINVAL);
+
+	if (ksem->sem_value > 0)
+	{
+		ksem->sem_value--;
+		ksem->last_lock = kthread_get_active();
+		SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+	}
+	else {
+		SYS_EXIT(EAGAIN, EXIT_FAILURE);
+	}
+}
+
 /*! Set and get current thread error status */
 int sys__set_errno(int errno)
 {
@@ -388,6 +509,202 @@ int sys__pthread_mutex_unlock(pthread_mutex_t *mutex)
 	{
 		kthreadq_release(&kmutex->queue);
 		kthreads_schedule();
+	}
+
+	SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+}
+
+int sys__pthread_mutex_trylock(pthread_mutex_t *mutex)
+{
+	kpthread_mutex_t *kmutex;
+	kobject_t *kobj;
+	
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(mutex, EINVAL);
+
+	kobj = mutex->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list),
+				EINVAL);
+	kmutex = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(kmutex && kmutex->id == mutex->id, EINVAL);
+
+	if (!kmutex->owner)
+	{
+		kmutex->owner = kthread_get_active();
+		SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+	}
+	else {
+		SYS_EXIT(EBUSY, EXIT_FAILURE);
+	}
+}
+
+/*! read-write lock --------------------------------------------------------- */
+
+int sys__pthread_rwlock_init(pthread_rwlock_t *rwlock, pthread_rwlockattr_t *attr)
+{
+	kpthread_rwlock_t *krwlock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(rwlock, EINVAL);
+
+	kobj = kmalloc_kobject(sizeof(kpthread_rwlock_t));
+	ASSERT_ERRNO_AND_EXIT(kobj, ENOMEM);
+	krwlock = kobj->kobject;
+
+	krwlock->id = k_new_id();
+	krwlock->nreaders = 0;
+	krwlock->writer = NULL;
+	krwlock->flags = 0;
+	krwlock->ref_cnt = 1;
+	kthreadq_init(&krwlock->rq);
+	kthreadq_init(&krwlock->wq);
+
+	rwlock->ptr = kobj;
+	rwlock->id = krwlock->id;
+
+	SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+}
+
+int sys__pthread_rwlock_destroy(pthread_rwlock_t *rwlock)
+{
+	kpthread_rwlock_t *krwlock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(rwlock, EINVAL);
+
+	kobj = rwlock->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list), EINVAL);
+	krwlock = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(krwlock && krwlock->id == rwlock->id, EINVAL);
+
+	ASSERT_ERRNO_AND_EXIT(
+		krwlock->writer == NULL &&
+		krwlock->nreaders == 0 &&
+		kthreadq_get(&krwlock->rq) == NULL &&
+		kthreadq_get(&krwlock->wq) == NULL,
+		ENOTEMPTY
+	);
+
+	krwlock->ref_cnt--;
+
+	if (krwlock->ref_cnt)
+		SYS_EXIT(EBUSY, EXIT_FAILURE);
+
+	kfree_kobject(kobj);
+
+	rwlock->ptr = NULL;
+	rwlock->id = 0;
+
+	SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);
+}
+
+int sys__pthread_rwlock_rdlock(pthread_rwlock_t *rwlock)
+{
+	kpthread_rwlock_t *krwlock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(rwlock, EINVAL);
+
+	kobj = rwlock->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list), EINVAL);
+	krwlock = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(krwlock && krwlock->id == rwlock->id, EINVAL);
+
+	kthread_set_errno(NULL, EXIT_SUCCESS);
+	kthread_set_syscall_retval(NULL, EXIT_SUCCESS);
+
+	if (!krwlock->writer) {
+		krwlock->nreaders++;
+	} else {
+		kthread_enqueue(NULL, &krwlock->rq, 0, NULL, NULL);
+		kthreads_schedule();
+	}
+
+	SYS_EXIT(kthread_get_errno(NULL), kthread_get_syscall_retval(NULL));
+}
+
+int sys__pthread_rwlock_wrlock(pthread_rwlock_t *rwlock)
+{
+	kpthread_rwlock_t *krwlock;
+	kobject_t *kobj;
+
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(rwlock, EINVAL);
+
+	kobj = rwlock->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list), EINVAL);
+	krwlock = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(krwlock && krwlock->id == rwlock->id, EINVAL);
+
+	kthread_set_errno(NULL, EXIT_SUCCESS);
+	kthread_set_syscall_retval(NULL, EXIT_SUCCESS);
+
+	if (!krwlock->writer && krwlock->nreaders == 0) {
+		krwlock->writer = kthread_get_active();
+	} else {
+		kthread_enqueue(NULL, &krwlock->wq, 0, NULL, NULL);
+		kthreads_schedule();
+	}
+
+	SYS_EXIT(kthread_get_errno(NULL), kthread_get_syscall_retval(NULL));
+}
+
+int sys__pthread_rwlock_unlock(pthread_rwlock_t *rwlock)
+{
+	kpthread_rwlock_t *krwlock;
+	kobject_t *kobj;
+	kthread_t *kthread;
+	int released;
+
+	SYS_ENTRY();
+
+	ASSERT_ERRNO_AND_EXIT(rwlock, EINVAL);
+
+	kobj = rwlock->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list), EINVAL);
+	krwlock = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(krwlock && krwlock->id == rwlock->id, EINVAL);
+
+	if (krwlock->writer == kthread_get_active()) {
+		krwlock->writer = NULL;
+		released = 0;
+		while ((kthread = kthreadq_remove(&krwlock->rq, NULL))) {
+			krwlock->nreaders++;
+			kthread_move_to_ready(kthread, LAST);
+			released++;
+		}
+		if (released) {
+			kthreads_schedule();
+		} else {
+			krwlock->writer = kthreadq_get(&krwlock->wq);
+			if (krwlock->writer) {
+				kthreadq_release(&krwlock->wq);
+				kthreads_schedule();
+			}
+		}
+	} else {
+		ASSERT_ERRNO_AND_EXIT(krwlock->nreaders > 0, EPERM);
+		krwlock->nreaders--;
+		if (krwlock->nreaders == 0) {
+			krwlock->writer = kthreadq_get(&krwlock->wq);
+			if (krwlock->writer) {
+				kthreadq_release(&krwlock->wq);
+				kthreads_schedule();
+			}
+		}
 	}
 
 	SYS_EXIT(EXIT_SUCCESS, EXIT_SUCCESS);

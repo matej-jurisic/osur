@@ -65,6 +65,12 @@ typedef descriptor_t sem_t;
 /*! Message queue */
 typedef descriptor_t mqd_t;
 
+typedef descriptor_t pthread_spinlock_t;
+
+/*! Read-write lock */
+typedef descriptor_t pthread_rwlock_t;
+typedef uint pthread_rwlockattr_t;
+
 /*! Message queue parameters */
 typedef struct mq_attr
 {

@@ -130,5 +130,17 @@ int semaphores(char *args[])
 	sem_destroy(&crit1);
 	sem_destroy(&crit2);
 
+	sem_t sem;
+	sem_init(&sem, FALSE, 0);
+	if(sem_trywait(&sem) == 0)
+		printf("sem_trywait() uspio, a ne bi smio\n");
+	else
+		printf("sem_trywait() ispravno nije uspio\n");
+
+	sem_post(&sem);
+	if(sem_trywait(&sem) == 0)
+		printf("sem_trywait() uspio\n");
+	sem_destroy(&sem);
+
 	return 0;
 }

@@ -5,19 +5,26 @@
 
 /*! interface for threads (via software interrupt) -------------------------- */
 int sys__pthread_create(pthread_t *thread, pthread_attr_t *attr,
-			  void *(*start_routine)(void *), void *arg);
+						void *(*start_routine)(void *), void *arg);
 int sys__pthread_exit(void *retval);
 int sys__pthread_join(pthread_t *thread, void **retval);
 int sys__pthread_self(pthread_t *thread);
 
 int sys__pthread_setschedparam(pthread_t *thread, int policy,
-				 sched_param_t *param);
+							   sched_param_t *param);
+
+int sys__pthread_spin_lock(pthread_spinlock_t *lock);
+int sys__pthread_spin_trylock(pthread_spinlock_t *lock);
+int sys__pthread_spin_unlock(pthread_spinlock_t *lock);
+int sys__pthread_spin_init(pthread_spinlock_t *lock, int pshared);
+int sys__pthread_spin_destroy(pthread_spinlock_t *lock);
 
 int sys__pthread_mutex_init(pthread_mutex_t *mutex,
-			      pthread_mutexattr_t *mutexattr);
+							pthread_mutexattr_t *mutexattr);
 int sys__pthread_mutex_destroy(pthread_mutex_t *mutex);
 int sys__pthread_mutex_lock(pthread_mutex_t *mutex);
 int sys__pthread_mutex_unlock(pthread_mutex_t *mutex);
+int sys__pthread_mutex_trylock(pthread_mutex_t *mutex);
 
 int sys__pthread_cond_init(pthread_cond_t *cond, pthread_condattr_t *condattr);
 int sys__pthread_cond_destroy(pthread_cond_t *cond);
@@ -25,13 +32,29 @@ int sys__pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex);
 int sys__pthread_cond_signal(pthread_cond_t *cond);
 int sys__pthread_cond_broadcast(pthread_cond_t *cond);
 
+int sys__pthread_rwlock_init(pthread_rwlock_t *rwlock, pthread_rwlockattr_t *attr);
+int sys__pthread_rwlock_destroy(pthread_rwlock_t *rwlock);
+int sys__pthread_rwlock_rdlock(pthread_rwlock_t *rwlock);
+int sys__pthread_rwlock_wrlock(pthread_rwlock_t *rwlock);
+int sys__pthread_rwlock_unlock(pthread_rwlock_t *rwlock);
+
 int sys__sem_init(sem_t *sem, int pshared, int value);
 int sys__sem_destroy(sem_t *sem);
 int sys__sem_wait(sem_t *sem);
 int sys__sem_post(sem_t *sem);
+int sys__sem_trywait(sem_t *sem);
 
 int sys__mq_open(char *name, int oflag, mode_t mode, mq_attr_t *attr,
-		   mqd_t *mqdes);
+				 mqd_t *mqdes);
 int sys__mq_close(mqd_t *mqdes);
 int sys__mq_send(mqd_t *mqdes, char *msg_ptr, size_t msg_len, uint msg_prio);
-int sys__mq_receive(mqd_t *mqdes,char *msg_ptr,size_t msg_len,uint *msg_prio);
+int sys__mq_receive(mqd_t *mqdes, char *msg_ptr, size_t msg_len, uint *msg_prio);
+
+typedef struct _kpthread_spinlock_t
+{
+	id_t 	id;
+	int 	locked;
+	uint  	flags;
+	uint 	ref_cnt;
+}
+kpthread_spinlock_t;

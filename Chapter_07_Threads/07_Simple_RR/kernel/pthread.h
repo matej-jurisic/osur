@@ -137,5 +137,13 @@ typedef struct _kmq_queue_t_
 }
 kmq_queue_t;
 
+typedef struct _kpthread_spinlock_t
+{
+	id_t 	id;
+	int 	locked;
+	uint  	flags;
+	uint 	ref_cnt;
+}
+kpthread_spinlock_t;
 
 #endif	/* _K_PTHREAD_C_ */

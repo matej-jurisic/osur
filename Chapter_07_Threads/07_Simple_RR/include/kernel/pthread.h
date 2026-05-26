@@ -49,12 +49,3 @@ int sys__mq_open(char *name, int oflag, mode_t mode, mq_attr_t *attr,
 int sys__mq_close(mqd_t *mqdes);
 int sys__mq_send(mqd_t *mqdes, char *msg_ptr, size_t msg_len, uint msg_prio);
 int sys__mq_receive(mqd_t *mqdes, char *msg_ptr, size_t msg_len, uint *msg_prio);
-
-typedef struct _kpthread_spinlock_t
-{
-	id_t 	id;
-	int 	locked;
-	uint  	flags;
-	uint 	ref_cnt;
-}
-kpthread_spinlock_t;

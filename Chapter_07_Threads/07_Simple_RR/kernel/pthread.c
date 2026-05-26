@@ -1052,6 +1052,44 @@ int sys__sem_post(sem_t *sem)
 	SYS_EXIT(kthread_get_errno(NULL), kthread_get_syscall_retval(NULL));
 }
 
+int sys__sem_post_x(sem_t *sem, int cnt)
+{
+	ksem_t *ksem;
+	kobject_t *kobj;
+	kthread_t *kthread, *released;
+
+	SYS_ENTRY();
+	ASSERT_ERRNO_AND_EXIT(sem, EINVAL);
+
+	kthread = kthread_get_active();
+	ASSERT_ERRNO_AND_EXIT(cnt > 0, EINVAL);
+
+	kobj = sem->ptr;
+	ASSERT_ERRNO_AND_EXIT(kobj, EINVAL);
+	ASSERT_ERRNO_AND_EXIT(list_find(&kobjects, &kobj->list), EINVAL);
+	ksem = kobj->kobject;
+	ASSERT_ERRNO_AND_EXIT(ksem && ksem->id == sem->id, EINVAL);
+
+	kthread_set_errno(kthread, EXIT_SUCCESS);
+	kthread_set_syscall_retval(kthread, EXIT_SUCCESS);
+
+	while (cnt--)
+	{
+		released = kthreadq_get(&ksem->queue);
+
+		if (!released || ksem->sem_value < 0)
+		{
+			ksem->sem_value++;
+		}
+		else {
+			kthreadq_release(&ksem->queue);
+		}
+	}
+
+	kthreads_schedule();
+	SYS_EXIT(kthread_get_errno(NULL), kthread_get_syscall_retval(NULL));
+}
+
 /*! Messages ---------------------------------------------------------------- */
 
 /* list of message queues */

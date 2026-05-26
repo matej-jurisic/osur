@@ -61,6 +61,7 @@ int pthread_rwlock_unlock(pthread_rwlock_t *rwlock);
 int sem_init(sem_t *sem, int pshared, int value);
 int sem_destroy(sem_t *sem);
 int sem_post(sem_t *sem);
+int sem_post_x(sem_t *sem, int cnt);
 int sem_wait(sem_t *sem);
 int sem_trywait(sem_t *sem);
 

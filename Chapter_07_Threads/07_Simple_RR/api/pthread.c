@@ -253,6 +253,11 @@ int sem_post(sem_t *sem)
 	ASSERT_ERRNO_AND_RETURN(sem, EINVAL);
 	return sys__sem_post(sem);
 }
+int sem_post_x(sem_t *sem, int cnt)
+{
+	ASSERT_ERRNO_AND_RETURN(sem, EINVAL);
+	return sys__sem_post_x(sem, cnt);
+}
 int sem_wait(sem_t *sem)
 {
 	ASSERT_ERRNO_AND_RETURN(sem, EINVAL);

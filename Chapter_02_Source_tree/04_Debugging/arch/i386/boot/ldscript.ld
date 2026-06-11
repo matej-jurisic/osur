@@ -5,21 +5,25 @@
 ENTRY(arch_startup)
 
 SECTIONS {
-	.code LOAD_ADDR :
+	.boot LOAD_ADDR :
 	{
 		kernel_code_addr = .;
 
-		/* instructions */
-		*?/boot/startup.asm.o ( .text* )
-
+		*?/boot/startup.asm.o ( * )
+	}
+	.text :
+	{
 		*( .text* )
+	}
+	.rodata :
+	{
+		*( .rodata* )
 	}
 	.data :
 	{
 		kernel_data_addr = .;
 
-		/* read only data (constants), initialized global variables */
-		* ( .rodata* .data* )
+		*( .data* )
 	}
 	.bss :
 	{
